@@ -77,7 +77,7 @@ Paper has square corners. Folder tabs have 10px corners and always carry a label
 
 **Watch the walkthrough** is the main invitation. On the entry page it is a large player showing the film itself: the documents are read and sorted once in silence, then rest, and move again on hover or focus. Its play button keeps pulsing until the visitor starts filling in the form. Other pages, including the wait for a result, keep a smaller button in the header with the same pulse. Reduced motion shows a still picture.
 
-The urgency scale shows all five standard levels in order and enlarges the one that applies, so its place is clear without explanation. "What these levels mean" gives the waiting times and their source.
+An incomplete case never shows a low urgency level; it says there is too little information to judge. The urgency scale shows all five standard levels in order and enlarges the one that applies, so its place is clear without explanation. "What these levels mean" gives the waiting times and their source.
 
 A verified code is a link that looks like one: a green check with "Verified", then underlined "Read on MedlinePlus" with a box-and-arrow icon that moves on hover. An unverified code is plain text.
 

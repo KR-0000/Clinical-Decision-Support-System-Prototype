@@ -148,6 +148,8 @@ test('an incomplete case is reviewed with a visible warning',async()=>{
     });
     await runtime.submitLive(form());
     assert.equal(/This case is missing key details/.test(main.innerHTML),status==='incomplete');
+    assert.equal(/Too little information to judge urgency/.test(main.innerHTML),status==='incomplete');
+    assert.equal(/Urgency: Non-urgent/.test(main.innerHTML),status!=='incomplete');
     runtime.cancelLive();
   }
 });

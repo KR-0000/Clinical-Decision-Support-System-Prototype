@@ -52,7 +52,7 @@
   const urgencySource = 'https://odphp.health.gov/healthypeople/objectives-and-data/browse-objectives/health-care-access-and-quality/reduce-proportion-emergency-department-visits-longer-wait-time-recommended-ahs-09/data-methodology';
   function urgencyMarkup(value, reason) {
     const level = urgencyLevels.findIndex(([name]) => name === value);
-    if (level < 0) return '<section class="urgency-banner unavailable" aria-label="Clinical urgency"><h2>Urgency not supplied</h2><p>Decide how soon to act from the full clinical picture.</p></section>';
+    if (level < 0) return `<section class="urgency-banner unavailable" aria-label="Clinical urgency"><h2>${value === 'Not clear yet' ? 'Too little information to judge urgency' : 'Urgency not supplied'}</h2><p>Decide how soon to act from the full clinical picture.</p></section>`;
     return `<section class="urgency-banner ${value.toLowerCase()}" aria-label="Clinical urgency"><h2 class="sr-only">Urgency: ${value}, level ${level + 1} of 5</h2><ol class="urgency-scale" aria-hidden="true">${urgencyLevels.map(([name], index) => `<li${index === level ? ' class="current"' : ''}>${name}</li>`).join('')}</ol><div class="urgency-note">${reason ? `<p class="urgency-reason">${escape(reason)}</p>` : ''}<p>Suggested by AI. A clinician decides.</p><details><summary>What these levels mean</summary><p>US emergency departments sort patients on this five-level scale by how soon each should be seen.</p><dl>${urgencyLevels.map(([name, wait]) => `<dt>${name}</dt><dd>${wait}</dd>`).join('')}</dl><a href="${urgencySource}" target="_blank" rel="noopener noreferrer">Source: US health department${icon('external')}<span class="sr-only"> (opens in a new tab)</span></a></details></div></section>`;
   }
   const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -295,7 +295,9 @@
 
     const conditions=Array.isArray(result.possible_conditions)?result.possible_conditions.filter(item=>item && typeof item==='object').map(item=>({name:textValue(item.condition),code:textValue(item.icd10),likelihood:['High','Moderate','Low'].includes(item.likelihood)?item.likelihood:'Not supplied',reason:textValue(item.reasoning),verified:item.icd10_verified===true})):[];
     const flags=stringList(result.red_flags),steps=stringList(result.suggested_next_steps),missing=stringList(result.missing_information);
-    const urgency=urgencyLevels.some(([name])=>name===result.urgency)?result.urgency:'Not supplied';
+    // Missing details must not read as reassurance: only a high level is shown for an incomplete case.
+    const unclear=result.input_status==='incomplete' && ['Semi-urgent','Non-urgent'].includes(result.urgency);
+    const urgency=unclear?'Not clear yet':urgencyLevels.some(([name])=>name===result.urgency)?result.urgency:'Not supplied';
     const listHTML=(items,tag='ul')=>items.length?`<${tag}>${items.map(item=>`<li>${escape(item)}</li>`).join('')}</${tag}>`:'<p class="muted">None listed.</p>';
     main.innerHTML=`<div class="actions review-actions"><p id="action-notice" class="notice-line" role="status"></p><button id="copy-summary" type="button">Copy summary</button><button id="print-result" type="button">Print review</button></div>
       <div class="folder review"><h1 class="folder-tab">Case review</h1>
