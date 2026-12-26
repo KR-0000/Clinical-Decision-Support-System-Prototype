@@ -31,6 +31,11 @@ REQUIRED_FIELDS = {
 # These are the keys each condition object must contain.
 REQUIRED_CONDITION_FIELDS = {"condition", "icd10", "likelihood", "reasoning"}
 
+# The five-level emergency department triage scale reported by the CDC's national
+# hospital survey (NHAMCS), with its recommended waiting times:
+# https://odphp.health.gov/healthypeople/objectives-and-data/browse-objectives/health-care-access-and-quality/reduce-proportion-emergency-department-visits-longer-wait-time-recommended-ahs-09/data-methodology
+URGENCY_LEVELS = ("Immediate", "Emergent", "Urgent", "Semi-urgent", "Non-urgent")
+
 SYSTEM_PROMPT = """You are a clinical decision support assistant helping experienced clinicians think through complex cases.
 
 Your role is to surface possibilities and flag gaps — not to replace clinical judgment.
@@ -41,9 +46,11 @@ For input with no patient presentation or clinical question, set input_status to
 and missing_information lists, urgency "Non-urgent", patient_summary "No clinical
 case supplied", and a clinical_note asking for a patient presentation. Do not
 invent a patient, diagnosis, or clinical urgency for unrelated input.
-For a clinical presentation with missing details, set input_status to "incomplete"
-and explicitly list missing information without inventing findings. Otherwise
-set input_status to "clinical". Missing information alone does not prevent review.
+Set input_status to "incomplete" when basic details needed to assess the patient were
+not supplied, such as age, a description of the symptoms, vital signs or medical history.
+List what is missing without inventing findings. Otherwise set input_status to "clinical".
+Tests that have not been done yet do not make a case incomplete; list them under
+missing_information. Missing information alone does not prevent review.
 Always respond with valid JSON only. No markdown formatting, no backticks, no explanation text before or after the JSON.
 Just the raw JSON object."""
 
@@ -70,7 +77,16 @@ USER_PROMPT = """Analyze this clinical case and return a JSON object with exactl
 - missing_information: list of strings — specific history, exam findings, or data that would
     meaningfully change the differential for this case.
 
-- urgency: string (one of exactly: "Emergent", "Urgent", "Semi-urgent", "Non-urgent")
+- urgency: string, one level of the standard five-level triage scale, defined by how soon
+    the patient needs to be seen by a clinician:
+    - "Immediate": within 1 minute. Needs life-saving treatment now.
+    - "Emergent": within 15 minutes. High risk of rapid deterioration, or a time-critical condition.
+    - "Urgent": within 1 hour. Abnormal vital signs, severe symptoms, or an acute illness that could worsen today.
+    - "Semi-urgent": within 2 hours. Stable, with a problem that still needs hospital tests or treatment.
+    - "Non-urgent": can safely wait up to 24 hours. Stable, and minor, routine or long-standing.
+    Judge urgency from the patient's current condition and time-critical risks. A serious
+    diagnosis that needs tests over days or weeks does not make a stable patient Urgent.
+    If a time-critical condition is plausible and cannot be excluded, choose the higher level.
 
 - clinical_note: string — 1-2 sentences summarizing the core clinical reasoning approach for this case.
 - input_status: string — one of "clinical", "incomplete", "off_topic".
@@ -152,10 +168,9 @@ def _validate_response(data: dict) -> None:
                 f"Got: {condition.get('likelihood')!r}"
             )
 
-    valid_urgency = {"Emergent", "Urgent", "Semi-urgent", "Non-urgent"}
-    if data.get("urgency") not in valid_urgency:
+    if data.get("urgency") not in URGENCY_LEVELS:
         raise AIResponseValidationError(
-            f"urgency must be one of {valid_urgency}. Got: {data.get('urgency')!r}"
+            f"urgency must be one of {URGENCY_LEVELS}. Got: {data.get('urgency')!r}"
         )
 
 

@@ -1,28 +1,34 @@
 # [Clinical Decision Support](https://clinical-decision-support-system-1cqq.onrender.com/)
 
-**[Open the live demo →](https://clinical-decision-support-system-1cqq.onrender.com/)** · Choose an example case or start the guided walkthrough.
+**[Open the live demo →](https://clinical-decision-support-system-1cqq.onrender.com/)** · Choose an example case or watch the 47-second walkthrough.
 
 ## Background and motivation
 
-A referral note can contain everything a receiving clinician needs, spread across a dense narrative. I built this prototype to turn that summary into a structured review of possible conditions, urgency, red flags, next steps, and missing information.
+When a patient moves from a family doctor to a hospital, the details that matter are spread across visit notes, test results and medicine lists. I built this prototype to turn those records into a structured review of possible conditions, urgency, red flags, next steps, and missing information.
 
 The project brings together a web interface, asynchronous processing, AI analysis, and terminology verification. It is an evaluation prototype for clinical reasoning and has not been clinically validated.
 
 ### Start with a patient case
 
-Type a summary, upload a clinical PDF, or try a short example. Well-documented, incomplete, and off-topic inputs show how the application handles different submissions.
+Paste in clinical notes, upload a PDF of the patient's documents, or try a fictional example. Complete cases show a full review. Cases with missing or wrong information show how the application responds when it should not be relied on.
 
 [![Case entry with example cases and clinical summary field](docs/images/home.jpg)](https://clinical-decision-support-system-1cqq.onrender.com/)
 
+### Watch the walkthrough
+
+A short built-in film follows one fictional patient's records from the doctor's office to the hospital, through the AI analysis, to a finished review. It plays like a video, with pause, seek and replay, and submits nothing.
+
+![Walkthrough frame: key details in three documents are highlighted and sorted into findings, a possible cause and missing information](docs/images/walkthrough.jpg)
+
 ### Follow the analysis
 
-The guided demo shows the case moving from submission through the queue to analysis. Live submissions display startup activity and elapsed time while the hosted services prepare.
+Live submissions show startup activity, then each stage from the queue to analysis with elapsed time.
 
-![Analysis timeline in the built-in simulated walkthrough](docs/images/analysis-demo.jpg)
+![Analysis in progress, with the submitted and queued stages complete](docs/images/analysis-demo.jpg)
 
 ### Review the result
 
-Compare the differential and its reasoning alongside red flags, suggested next steps, and missing information. Verified badges link to National Library of Medicine health information.
+Compare the differential and its reasoning alongside red flags, suggested next steps, and missing information. Urgency uses the five-level triage scale from US emergency departments. Verified codes link to National Library of Medicine health information.
 
 ![Live result for a synthetic example case, showing likelihood and review priorities](docs/images/results.jpg)
 

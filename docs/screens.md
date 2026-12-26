@@ -1,8 +1,8 @@
 # Application screens
 
-[Open the live demo](https://clinical-decision-support-system-1cqq.onrender.com/) · [Project overview](../README.md)
+[Open the live demo](https://clinical-decision-support-system-1cqq.onrender.com/) | [Project overview](../README.md)
 
-These browser captures use synthetic cases. Queue and processing captures come from the built-in simulated walkthrough. The result capture comes from a completed live analysis.
+These browser captures use synthetic cases. Queue and processing captures use stand-in service responses. The result capture comes from a completed live analysis.
 
 ## Case entry
 
@@ -16,17 +16,21 @@ These browser captures use synthetic cases. Queue and processing captures come f
 
 ![Walkthrough invitation](images/walkthrough-invitation.jpg)
 
+## Walkthrough
+
+![Walkthrough sorting the key details from three documents](images/walkthrough.jpg)
+
 ## Preparing analysis
 
 ![Service startup and elapsed time](images/analysis-startup.jpg)
 
 ## Queued
 
-![Queued stage in the simulated walkthrough](images/queued-demo.jpg)
+![Case waiting in the queue](images/queued-demo.jpg)
 
 ## Analyzing
 
-![Processing stage in the simulated walkthrough](images/analysis-demo.jpg)
+![Case being analyzed](images/analysis-demo.jpg)
 
 ## Results
 

@@ -48,7 +48,7 @@ def test_case_text_is_not_empty(case):
 
 @pytest.mark.parametrize("case", CLINICAL_CASES, ids=[c["id"] for c in CLINICAL_CASES])
 def test_case_has_valid_urgency(case):
-    valid = {"Emergent", "Urgent", "Semi-urgent", "Non-urgent"}
+    valid = {"Immediate", "Emergent", "Urgent", "Semi-urgent", "Non-urgent"}
     assert case["urgency"] in valid, (
         f"Case '{case['id']}' has invalid urgency: {case['urgency']!r}"
     )

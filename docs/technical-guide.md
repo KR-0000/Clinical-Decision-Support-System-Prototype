@@ -102,6 +102,8 @@
 }
 ```
 
+`urgency` is one level of the five-level emergency department triage scale used in the CDC's national hospital survey: `Immediate`, `Emergent`, `Urgent`, `Semi-urgent` or `Non-urgent`. The prompt in `app/services/ai.py` defines each by its [recommended waiting time](https://odphp.health.gov/healthypeople/objectives-and-data/browse-objectives/health-care-access-and-quality/reduce-proportion-emergency-department-visits-longer-wait-time-recommended-ahs-09/data-methodology). It is a model estimate and can vary by a level between runs.
+
 `icd10_verified` indicates whether the code was confirmed against the NLM ICD-10-CM API. Groq's suggested code is preserved either way; unverified codes are flagged rather than silently dropped.
 
 ---
@@ -123,7 +125,7 @@ When a visitor requests live analysis, the frontend wakes the API and worker con
 
 The API response is `{"status":"ok"}`; the worker response is `{"http_service":"awake"}`. These confirm HTTP startup, not database, Redis, Groq or Celery readiness. A job reaching `processing` confirms that Celery picked it up. The worker root URL still returns `worker alive` for manual checks.
 
-The eight example-case buttons prefill editable clinical narratives. **How it works** opens a separate, simulated walkthrough with a visible cursor, step progress, pause/next/exit controls and an input-first demonstration. It makes no clinical API requests and restores the visitor's draft on exit. Actual analysis is explicitly requested through submission.
+Six example-case buttons prefill editable clinical narratives: three complete cases, and three with missing or wrong information. When the model marks a case `incomplete`, the result page says so above the review. **Watch the walkthrough** is the largest action on the entry page and shows a silent moving preview of the film (`CaseWalkthrough.preview`). It opens a 47-second film in a dialog, with play/pause, seek, replay and full-screen controls. It lives in `frontend/walkthrough.js` and `frontend/walkthrough.css`. Every frame is computed from one clock by `render(t)`, so pausing and seeking control everything on screen; do not add timers or CSS animations to it. Sentences live in `LINES`; nothing else may move while one is on screen. It makes no API requests and never touches the visitor's draft unless they choose **Load this example** at the end. It stays available while a case is being analyzed, and then returns to that case instead of offering the example. Actual analysis is explicitly requested through submission.
 
 ### Troubleshooting failed submissions
 

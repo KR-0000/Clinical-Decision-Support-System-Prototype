@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Clinicians and developers evaluating structured review of referral summaries, and recruiters exploring the technical portfolio with limited time. This is an evaluation prototype, not validated software for patient care.
+Clinicians and developers evaluating structured review of a new patient's clinical documents, and recruiters exploring the technical portfolio with limited time. This is an evaluation prototype, not validated software for patient care.
 
 ## Product Purpose
 

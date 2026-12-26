@@ -66,7 +66,7 @@ def test_validate_response_passes_for_valid_input():
 
 
 def test_validate_response_accepts_all_urgency_levels():
-    for urgency in ("Emergent", "Urgent", "Semi-urgent", "Non-urgent"):
+    for urgency in ("Immediate", "Emergent", "Urgent", "Semi-urgent", "Non-urgent"):
         data = {**VALID_RESPONSE, "urgency": urgency}
         _validate_response(data)  # should not raise
 

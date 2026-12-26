@@ -8,7 +8,7 @@ const source = fs.readFileSync('frontend/app.js', 'utf8');
 const instrumented = source.slice(0, source.indexOf('  const initialJob =')) + `
   globalThis.runtime = {submitLive, requestJSON, wakeService, beginLive, cancelLive,
     snapshot:()=>({activeJobId,liveResult,liveError,liveBusy,current}),
-    startTour, stopTour, runTourStep, pauseTour, examples, examplePicker, typeDemoIntroduction};
+    examples, examplePicker, loadExample};
 })();`;
 function harness(fetch) {
   const elements = new Map();
@@ -108,12 +108,6 @@ test('browser-blocked startup stops with recovery guidance and never uploads',as
   runtime.cancelLive();
 });
 
-test('demo playback is isolated from live network calls',()=>{
-  let requests=0;const {runtime}=harness(async()=>{requests++;return json({});});
-  runtime.startTour();runtime.runTourStep(1);runtime.runTourStep(2);runtime.runTourStep(3);runtime.runTourStep(4);runtime.stopTour();
-  assert.equal(requests,0);assert.equal(runtime.snapshot().activeJobId,null);
-});
-
 test('model strings are escaped and truthy verification strings are not trusted',async()=>{
   const result={patient_summary:'<script>alert(1)</script>',possible_conditions:[{condition:'<img src=x onerror=alert(1)>',icd10:'javascript:alert(1)',likelihood:'High',reasoning:'<b>reason</b>',icd10_verified:'true'}],red_flags:['<svg onload=alert(1)>'],suggested_next_steps:[],missing_information:[],urgency:'invented',clinical_note:'<i>note</i>'};
   const {runtime,main}=harness(async(url,options)=>{
@@ -132,18 +126,46 @@ test('opaque responses are rejected',async()=>{
   await assert.rejects(runtime.requestJSON('/health',{},new AbortController().signal,100));
 });
 
-test('example picker groups concise cases and edge cases without sending requests',()=>{
+test('example picker shows complete cases and cases to question side by side, without requests',()=>{
   let requests=0;
   const {runtime}=harness(async()=>{requests++;return json({});});
-  assert.equal(runtime.examples.length,8);
-  const documented=runtime.examples.filter(item=>item.group==='Well-documented cases');
-  assert.equal(documented.length,5);
-  for(const item of documented) {
-    assert.ok(item.text.split(/\s+/).length<=75);
-    assert.match(item.label,/Patient/);
-  }
-  assert.match(runtime.examplePicker(),/Incomplete or off-topic input/);
+  const complete=runtime.examples.filter(item=>item.group==='complete');
+  assert.equal(complete.length,3);assert.equal(runtime.examples.length,6);
+  for(const item of complete)assert.ok(item.text.split(/\s+/).length<=80,item.label);
+  const picker=runtime.examplePicker();
+  assert.match(picker,/Complete cases/);assert.match(picker,/Cases with missing or wrong information/);
+  assert.equal(picker.match(/data-example=/g).length,6);
   assert.equal(requests,0);
+});
+
+test('an incomplete case is reviewed with a visible warning',async()=>{
+  const review=input_status=>({input_status,patient_summary:'Dizziness',possible_conditions:[],red_flags:[],suggested_next_steps:[],missing_information:['Age'],urgency:'Non-urgent',clinical_note:''});
+  for(const status of ['incomplete','clinical']) {
+    const {runtime,main}=harness(async(url,options)=>{
+      if(options.method==='POST')return json({job_id:'incomplete-case'});
+      if(url.includes('/jobs/result'))return json({status:'done',result:review(status)});
+      return json(url.includes(':8001')?{http_service:'awake'}:{status:'ok'});
+    });
+    await runtime.submitLive(form());
+    assert.equal(/This case is missing key details/.test(main.innerHTML),status==='incomplete');
+    runtime.cancelLive();
+  }
+});
+
+test('every standard urgency level is shown in its place on the five-level scale',async()=>{
+  const levels=['Immediate','Emergent','Urgent','Semi-urgent','Non-urgent'];
+  assert.deepEqual([...fs.readFileSync('app/services/ai.py','utf8').match(/URGENCY_LEVELS = \((.*)\)/)[1].matchAll(/"([^"]+)"/g)].map(m=>m[1]),levels);
+  for(const [index,urgency] of levels.entries()) {
+    const {runtime,main}=harness(async(url,options)=>{
+      if(options.method==='POST')return json({job_id:'level'});
+      if(url.includes('/jobs/result'))return json({status:'done',result:{patient_summary:'',possible_conditions:[],red_flags:[],suggested_next_steps:[],missing_information:[],urgency,clinical_note:''}});
+      return json(url.includes(':8001')?{http_service:'awake'}:{status:'ok'});
+    });
+    await runtime.submitLive(form());
+    assert.match(main.innerHTML,new RegExp(`Urgency: ${urgency}, level ${index+1} of 5`));
+    assert.equal(main.innerHTML.match(/<li class="current">([^<]+)/)[1],urgency);
+    runtime.cancelLive();
+  }
 });
 
 test('off-topic result does not fabricate urgency or diagnoses',async()=>{
@@ -154,46 +176,8 @@ test('off-topic result does not fabricate urgency or diagnoses',async()=>{
   });
   await runtime.submitLive(form());
   assert.match(main.innerHTML,/outside clinical scope/);
-  assert.doesNotMatch(main.innerHTML,/urgency-banner|Differential diagnosis/);
+  assert.doesNotMatch(main.innerHTML,/urgency-banner|Possible conditions/);
   runtime.cancelLive();
-});
-
-test('walkthrough annotations are available while paused and cleared on exit',()=>{
-  const {runtime,element}=harness(async()=>{throw new Error('Unexpected request');});
-  runtime.startTour();
-  runtime.pauseTour();
-  runtime.runTourStep(1);
-  assert.equal(element('tour-annotation').hidden,false);
-  runtime.stopTour();
-  assert.equal(element('tour-annotation').hidden,true);
-  assert.equal(element('tour-chrome').hidden,true);
-});
-
-test('both application pages expose the direct walkthrough action',()=>{
-  for(const page of ['index.html','result.html']) {
-    const shell=fs.readFileSync('frontend/'+page,'utf8');
-    assert.match(shell,/id="header-walkthrough"/);
-    assert.ok(shell.indexOf('id="header-walkthrough"')<shell.indexOf('id="how-it-works"'));
-    assert.match(shell,/id="tour-annotation"/);
-  }
-});
-
-
-test('paused demo reconstructs typed introduction and exposes previous navigation',()=>{
-  let requests=0;
-  const {runtime,element}=harness(async()=>{requests++;return json({});});
-  runtime.startTour();
-  assert.match(element('case-text').value,/62-year-old man/);
-  runtime.runTourStep(1);
-  runtime.runTourStep(0);
-  assert.match(element('case-text').value,/fever and productive cough/);
-  runtime.stopTour();
-  assert.equal(requests,0);
-  for(const page of ['index.html','result.html']) {
-    const shell=fs.readFileSync('frontend/'+page,'utf8');
-    assert.match(shell,/id="tour-previous"/);
-    assert.doesNotMatch(shell,/Interactive demo/);
-  }
 });
 
 test('verified badge links to NLM while ICD code remains plain text', async () => {
@@ -203,8 +187,61 @@ test('verified badge links to NLM while ICD code remains plain text', async () =
     return json(url.includes(':8001')?{http_service:'awake'}:{status:'ok'});
   });
   await runtime.submitLive(form());
-  assert.match(main.innerHTML, /ICD-Code: J18.9<\/span>/);
+  assert.match(main.innerHTML, /ICD-10 code <span class="code">J18.9<\/span>/);
   assert.match(main.innerHTML, /verification-badge.*connect.medlineplus.gov/);
+  // It must look and sound like a link that leaves the app.
+  assert.match(main.innerHTML, /target="_blank" rel="noopener noreferrer"[^>]*opens in a new tab[^>]*>.*Read on MedlinePlus<svg/);
   assert.doesNotMatch(main.innerHTML, /code code-link/);
   runtime.cancelLive();
+});
+
+// The walkthrough's clock and script are plain functions, so they can be checked without a browser.
+const film=vm.createContext({performance});
+vm.runInContext(fs.readFileSync('frontend/walkthrough.js','utf8'),film);
+const {createClock,narrationAt,LINES,DURATION}=film.CaseWalkthrough;
+
+test('walkthrough clock pauses, seeks, resumes and stops at the end',()=>{
+  let ms=0;const clock=createClock(37,()=>ms);
+  assert.equal(clock.time(),0);
+  clock.play();ms=5000;assert.equal(clock.time(),5);
+  clock.pause();ms=60000;assert.equal(clock.time(),5);assert.equal(clock.playing,false);
+  clock.play();ms=62000;assert.equal(clock.time(),7);
+  clock.seek(20);assert.equal(clock.time(),20);ms=63000;assert.equal(clock.time(),21);
+  clock.seek(-4);assert.equal(clock.time(),0);
+  ms=999000;assert.equal(clock.time(),37);
+});
+
+test('every walkthrough sentence is short, alone and held long enough to read once',()=>{
+  LINES.forEach((line,index)=>{
+    const words=line.text.split(/\s+/).length;
+    const settled=line.to-line.from-.8; // fades in and out over .4 seconds each
+    assert.ok(words<=10,line.text);
+    assert.ok(settled>=words*.3,`${line.text} is fully visible for ${settled.toFixed(1)}s`);
+    assert.ok(line.to<=(LINES[index+1]?.from??DURATION));
+    assert.equal(narrationAt(line.from),line.text);
+  });
+});
+
+test('the walkthrough has no scene timers or network access',()=>{
+  const script=fs.readFileSync('frontend/walkthrough.js','utf8');
+  const styles=fs.readFileSync('frontend/walkthrough.css','utf8');
+  assert.doesNotMatch(script,/setTimeout|setInterval|fetch\(|XMLHttpRequest|\.animate\(/);
+  assert.doesNotMatch(styles,/animation|transition|@keyframes/);
+});
+
+test('both application pages load the walkthrough before the application',()=>{
+  for(const page of ['index.html','result.html']) {
+    const shell=fs.readFileSync('frontend/'+page,'utf8');
+    assert.match(shell,/id="header-walkthrough"/);
+    assert.match(shell,/href="walkthrough.css"/);
+    assert.ok(shell.indexOf('src="walkthrough.js"')>0);
+    assert.ok(shell.indexOf('src="walkthrough.js"')<shell.indexOf('src="app.js"'));
+  }
+});
+
+test('walkthrough example loads the matching patient into the form',()=>{
+  const {runtime,main}=harness(async()=>{throw new Error('Unexpected request');});
+  runtime.loadExample(0);
+  assert.match(main.innerHTML,/54-year-old woman, tired for two months/);
+  assert.match(main.innerHTML,/Turn patient records into a structured case review/);
 });

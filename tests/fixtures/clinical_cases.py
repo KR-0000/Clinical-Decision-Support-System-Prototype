@@ -5,7 +5,7 @@ Each fixture is a dict with:
   id           - unique slug for parametrize IDs
   category     - one of the 10 clinical domains
   case_text    - the case description submitted to the API
-  urgency      - expected urgency tier (Emergent / Urgent / Semi-urgent / Non-urgent)
+  urgency      - expected urgency tier (Immediate / Emergent / Urgent / Semi-urgent / Non-urgent)
   key_terms    - words that should appear somewhere in the AI differential (checked
                  against a mocked response in test_clinical_cases.py)
 """
