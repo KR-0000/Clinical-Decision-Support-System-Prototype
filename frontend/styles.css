@@ -161,6 +161,7 @@ main:has(form :focus) :is(.film-play,.film-play::after){animation:none}
 .urgent .current{background:#f5a742}.semi-urgent .current{background:var(--amber)}.non-urgent .current{background:#bfe0c9}
 .urgency-note{display:flex;flex-wrap:wrap;gap:4px 24px;padding:10px 22px;border-top:1px solid var(--line);color:var(--secondary);font-size:15px}
 .urgency-note details[open]{flex-basis:100%}
+.urgency-reason{flex-basis:100%;font-size:17px;color:var(--ink)}
 .urgency-note dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 20px;margin:8px 0}
 .urgency-note dt{font-weight:600;color:var(--ink)}
 .urgency-note summary+p{margin-top:6px}

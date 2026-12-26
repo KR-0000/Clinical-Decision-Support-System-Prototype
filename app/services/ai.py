@@ -1,6 +1,7 @@
 import os
 import json
 import logging
+import groq
 from groq import Groq
 from dotenv import load_dotenv
 
@@ -8,12 +9,16 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+# No SDK retries: on a rate limit we try the next model at once, and the worker
+# already retries the whole job with backoff.
+client = Groq(api_key=os.getenv("GROQ_API_KEY"), max_retries=0)
 
 # temperature=0.1 means low randomness.
 # For clinical data extraction you want consistent, literal output
 # not creative interpretation. Lower temperature = more deterministic.
-MODEL = "openai/gpt-oss-120b"
+# Groq limits each model separately (100 free requests a day in December 2026),
+# so when one is used up or down, the next still has its own allowance.
+MODELS = ("openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b")
 TEMPERATURE = 0.1
 
 # These are the top-level keys the model must return.
@@ -77,16 +82,21 @@ USER_PROMPT = """Analyze this clinical case and return a JSON object with exactl
 - missing_information: list of strings — specific history, exam findings, or data that would
     meaningfully change the differential for this case.
 
-- urgency: string, one level of the standard five-level triage scale, defined by how soon
+- urgency_reason: string, one plain sentence of at most 25 words on what the findings suggest could
+    happen to this patient in the next few hours. Write this before choosing urgency.
+
+- urgency: string, one level that follows from urgency_reason, on the standard five-level triage scale, defined by how soon
     the patient needs to be seen by a clinician:
     - "Immediate": within 1 minute. Needs life-saving treatment now.
     - "Emergent": within 15 minutes. High risk of rapid deterioration, or a time-critical condition.
     - "Urgent": within 1 hour. Abnormal vital signs, severe symptoms, or an acute illness that could worsen today.
     - "Semi-urgent": within 2 hours. Stable, with a problem that still needs hospital tests or treatment.
     - "Non-urgent": can safely wait up to 24 hours. Stable, and minor, routine or long-standing.
-    Judge urgency from the patient's current condition and time-critical risks. A serious
-    diagnosis that needs tests over days or weeks does not make a stable patient Urgent.
-    If a time-critical condition is plausible and cannot be excluded, choose the higher level.
+    Judge urgency by what could happen to this patient in the next few hours, not by how
+    serious the possible diagnosis is. A problem that developed over weeks, in a patient with
+    normal vital signs and no severe symptoms, is Semi-urgent or Non-urgent even when cancer
+    or slow blood loss must be investigated. If the findings suggest a condition that could
+    cause death or lasting harm within hours, and it is not excluded, choose the higher level.
 
 - clinical_note: string — 1-2 sentences summarizing the core clinical reasoning approach for this case.
 - input_status: string — one of "clinical", "incomplete", "off_topic".
@@ -139,6 +149,9 @@ def _validate_response(data: dict) -> None:
     for field in ('patient_summary', 'clinical_note'):
         if not isinstance(data[field], str):
             raise AIResponseValidationError(f'{field} must be a string')
+    # Optional: results saved before this field existed do not have it.
+    if not isinstance(data.get('urgency_reason', ''), str):
+        raise AIResponseValidationError('urgency_reason must be a string')
     for field in ('red_flags', 'suggested_next_steps', 'missing_information'):
         if not isinstance(data[field], list) or any(not isinstance(item, str) for item in data[field]):
             raise AIResponseValidationError(f'{field} must be a list of strings')
@@ -174,6 +187,26 @@ def _validate_response(data: dict) -> None:
         )
 
 
+def _complete(messages: list):
+    """Ask each model in turn; raise the last error if none can answer."""
+    for model in MODELS:
+        try:
+            response = client.chat.completions.create(
+                model=model,
+                messages=messages,
+                temperature=TEMPERATURE,
+                # Makes Groq return only valid JSON, with no markdown or prose around it.
+                # The prompt still has to describe the structure.
+                response_format={"type": "json_object"},
+            )
+            logger.info(f"Received response from {model}")
+            return response
+        except (groq.RateLimitError, groq.InternalServerError) as e:
+            logger.warning(f"{model} unavailable ({type(e).__name__})")
+            if model == MODELS[-1]:
+                raise
+
+
 def analyze_case(case_text: str) -> dict:
     """
     Send a clinical case description to Groq and return validated structured output.
@@ -199,22 +232,12 @@ def analyze_case(case_text: str) -> dict:
     truncated = case_text
     logger.info(f"Sending case to Groq ({len(truncated)} characters)")
 
-    response = client.chat.completions.create(
-        model=MODEL,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": USER_PROMPT.format(case_text=truncated)}
-        ],
-        temperature=TEMPERATURE,
-        # Instructs Groq at the API level to return only valid JSON.
-        # This eliminates the entire class of markdown/prose wrapper problems.
-        # The model still needs the prompt to know what structure to return —
-        # this just guarantees the outer format is parseable JSON.
-        response_format={"type": "json_object"}
-    )
+    response = _complete([
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": USER_PROMPT.format(case_text=truncated)},
+    ])
 
     raw = response.choices[0].message.content
-    logger.info("Received response from Groq")
 
     # json_object mode guarantees valid JSON, but we still wrap this in
     # a try/except because defensive programming is always correct here.

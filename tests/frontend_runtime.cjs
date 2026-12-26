@@ -109,7 +109,7 @@ test('browser-blocked startup stops with recovery guidance and never uploads',as
 });
 
 test('model strings are escaped and truthy verification strings are not trusted',async()=>{
-  const result={patient_summary:'<script>alert(1)</script>',possible_conditions:[{condition:'<img src=x onerror=alert(1)>',icd10:'javascript:alert(1)',likelihood:'High',reasoning:'<b>reason</b>',icd10_verified:'true'}],red_flags:['<svg onload=alert(1)>'],suggested_next_steps:[],missing_information:[],urgency:'invented',clinical_note:'<i>note</i>'};
+  const result={patient_summary:'<script>alert(1)</script>',possible_conditions:[{condition:'<img src=x onerror=alert(1)>',icd10:'javascript:alert(1)',likelihood:'High',reasoning:'<b>reason</b>',icd10_verified:'true'}],red_flags:['<svg onload=alert(1)>'],suggested_next_steps:[],missing_information:[],urgency:'invented',urgency_reason:'<b>why</b>',clinical_note:'<i>note</i>'};
   const {runtime,main}=harness(async(url,options)=>{
     if(options.method==='POST')return json({job_id:'test-003'});
     if(url.includes('/jobs/result'))return json({status:'done',result});
@@ -158,11 +158,12 @@ test('every standard urgency level is shown in its place on the five-level scale
   for(const [index,urgency] of levels.entries()) {
     const {runtime,main}=harness(async(url,options)=>{
       if(options.method==='POST')return json({job_id:'level'});
-      if(url.includes('/jobs/result'))return json({status:'done',result:{patient_summary:'',possible_conditions:[],red_flags:[],suggested_next_steps:[],missing_information:[],urgency,clinical_note:''}});
+      if(url.includes('/jobs/result'))return json({status:'done',result:{patient_summary:'',possible_conditions:[],red_flags:[],suggested_next_steps:[],missing_information:[],urgency,urgency_reason:'<b>why</b>',clinical_note:''}});
       return json(url.includes(':8001')?{http_service:'awake'}:{status:'ok'});
     });
     await runtime.submitLive(form());
     assert.match(main.innerHTML,new RegExp(`Urgency: ${urgency}, level ${index+1} of 5`));
+    assert.match(main.innerHTML,/&lt;b&gt;why&lt;\/b&gt;/);
     assert.equal(main.innerHTML.match(/<li class="current">([^<]+)/)[1],urgency);
     runtime.cancelLive();
   }

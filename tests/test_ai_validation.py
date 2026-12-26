@@ -71,6 +71,12 @@ def test_validate_response_accepts_all_urgency_levels():
         _validate_response(data)  # should not raise
 
 
+def test_validate_response_checks_the_optional_urgency_reason():
+    _validate_response({**VALID_RESPONSE, "urgency_reason": "Stable; no change expected within hours."})
+    with pytest.raises(AIResponseValidationError):
+        _validate_response({**VALID_RESPONSE, "urgency_reason": ["not a string"]})
+
+
 def test_validate_response_accepts_all_likelihood_levels():
     for likelihood in ("High", "Moderate", "Low"):
         data = copy.deepcopy(VALID_RESPONSE)
@@ -205,6 +211,16 @@ def test_analyze_case_raises_value_error_on_invalid_json():
     with patch("app.services.ai.client.chat.completions.create", return_value=mock_resp):
         with pytest.raises(ValueError, match="JSON"):
             analyze_case("case text")
+
+
+def test_analyze_case_falls_back_to_the_next_model_when_one_is_rate_limited():
+    import groq
+    from app.services.ai import MODELS
+    limited = groq.RateLimitError.__new__(groq.RateLimitError)
+    with patch("app.services.ai.client.chat.completions.create",
+               side_effect=[limited, _mock_groq(VALID_RESPONSE)]) as create:
+        assert analyze_case("Patient with chest pain and shortness of breath.") == VALID_RESPONSE
+    assert [call.kwargs["model"] for call in create.call_args_list] == list(MODELS[:2])
 
 
 def test_analyze_case_propagates_groq_rate_limit_error():

@@ -97,12 +97,15 @@
   "red_flags": ["..."],
   "suggested_next_steps": ["..."],
   "missing_information": ["..."],
+  "urgency_reason": "...",
   "urgency": "Emergent",
   "clinical_note": "..."
 }
 ```
 
-`urgency` is one level of the five-level emergency department triage scale used in the CDC's national hospital survey: `Immediate`, `Emergent`, `Urgent`, `Semi-urgent` or `Non-urgent`. The prompt in `app/services/ai.py` defines each by its [recommended waiting time](https://odphp.health.gov/healthypeople/objectives-and-data/browse-objectives/health-care-access-and-quality/reduce-proportion-emergency-department-visits-longer-wait-time-recommended-ahs-09/data-methodology). It is a model estimate and can vary by a level between runs.
+`urgency` is one level of the five-level emergency department triage scale used in the CDC's national hospital survey: `Immediate`, `Emergent`, `Urgent`, `Semi-urgent` or `Non-urgent`. The prompt in `app/services/ai.py` defines each by its [recommended waiting time](https://odphp.health.gov/healthypeople/objectives-and-data/browse-objectives/health-care-access-and-quality/reduce-proportion-emergency-department-visits-longer-wait-time-recommended-ahs-09/data-methodology). The model states `urgency_reason` first, and the review shows it. It is a model estimate and can vary by a level between runs.
+
+The worker asks the Groq models in `MODELS` (`app/services/ai.py`) in order and moves on when one is rate limited or down. [Groq limits each model separately](https://console.groq.com/docs/rate-limits); in December 2026 the free allowance was 100 requests a day per model. The last model is smaller, so its reasoning is less reliable.
 
 `icd10_verified` indicates whether the code was confirmed against the NLM ICD-10-CM API. Groq's suggested code is preserved either way; unverified codes are flagged rather than silently dropped.
 
